@@ -198,6 +198,13 @@
           </div>
         </div>
 
+        <!-- Nút tải lên (Admin) -->
+        <button id="btnUpload" type="button" onclick="openUploadModal()"
+          class="hidden px-3 py-2 rounded-xl theme-btn-accent text-xs font-semibold hover:opacity-90 transition flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>Tải tài liệu</span>
+        </button>
+
         <!-- Trạng thái & Đăng nhập Admin -->
         <span id="adminBadge" class="hidden px-3 py-2 rounded-xl theme-badge text-xs font-semibold">Admin</span>
         <button id="btnAuth" type="button" onclick="openAuthModal()"
@@ -298,6 +305,71 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: UPLOAD DOCUMENT ==================== -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="theme-card border rounded-2xl shadow-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b theme-border flex items-center justify-between shrink-0">
+        <h2 class="text-base font-bold">Tải tài liệu lên (Admin)</h2>
+        <button type="button" onclick="closeUploadModal()" class="theme-muted hover:opacity-75 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="uploadForm" onsubmit="submitUpload(event)" class="p-6 space-y-4 overflow-y-auto">
+        <div id="uploadError" class="hidden px-3 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1">Tiêu đề tài liệu <span class="text-red-500">*</span></label>
+          <input id="uploadTitle" type="text" required placeholder="VD: Đề kiểm tra KHTN 9 - Giữa kì"
+            class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Môn học <span class="text-red-500">*</span></label>
+            <select id="uploadSubject" required
+              class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Hình thức</label>
+            <select id="uploadType" onchange="toggleUploadType()"
+              class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="file">Tệp đính kèm (PDF, DOCX, HTML...)</option>
+              <option value="html_code">Dán mã nguồn HTML</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1">Mô tả ngắn</label>
+          <input id="uploadDesc" type="text" placeholder="VD: Có đáp án chi tiết"
+            class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div id="uploadFileGroup">
+          <label class="block text-xs font-semibold mb-1">Chọn tệp <span class="text-red-500">*</span></label>
+          <input id="uploadFileInput" type="file"
+            class="theme-input w-full px-3.5 py-2 rounded-xl border text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:theme-btn-accent" />
+        </div>
+
+        <div id="uploadHtmlGroup" class="hidden space-y-1.5">
+          <label class="block text-xs font-semibold">Mã nguồn HTML <span class="text-red-500">*</span></label>
+          <textarea id="uploadHtmlCode" rows="7" placeholder="<!DOCTYPE html>..."
+            class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeUploadModal()"
+            class="px-4 py-2.5 rounded-xl border theme-border text-sm font-semibold hover:opacity-80 transition">Hủy</button>
+          <button id="btnSubmitUpload" type="submit"
+            class="px-5 py-2.5 rounded-xl theme-btn-accent text-sm font-semibold transition flex items-center gap-2">
+            <span>Tải lên</span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -671,6 +743,10 @@
       const btn = document.getElementById('btnAuth');
       const btnManageSubjects = document.getElementById('btnManageSubjects');
 
+      const btnUpload = document.getElementById('btnUpload');
+      if (btnUpload) {
+        btnUpload.classList.toggle('hidden', !isAdmin);
+      }
       if (btnManageSubjects) {
         btnManageSubjects.classList.toggle('hidden', !isAdmin);
       }
@@ -1405,6 +1481,103 @@
         await loadDocuments();
       } catch (err) {
         showBanner('Lỗi xóa tài liệu: ' + (err.message || err), 'error');
+      }
+    }
+
+    function renderUploadSubjectOptions() {
+      const select = document.getElementById('uploadSubject');
+      if (!select) return;
+      select.innerHTML = SUBJECTS.filter(s => s !== 'Tất cả')
+        .map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    }
+
+    function toggleUploadType() {
+      const type = document.getElementById('uploadType').value;
+      const isHtml = type === 'html_code';
+      document.getElementById('uploadFileGroup').classList.toggle('hidden', isHtml);
+      document.getElementById('uploadHtmlGroup').classList.toggle('hidden', !isHtml);
+      document.getElementById('uploadFileInput').required = !isHtml;
+      document.getElementById('uploadHtmlCode').required = isHtml;
+    }
+
+    function openUploadModal() {
+      if (!isAdmin) return openAuthModal();
+      renderUploadSubjectOptions();
+      document.getElementById('uploadError').classList.add('hidden');
+      document.getElementById('uploadForm').reset();
+      document.getElementById('uploadType').value = 'file';
+      toggleUploadType();
+      document.getElementById('uploadModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeUploadModal() {
+      document.getElementById('uploadModal').classList.add('hidden');
+    }
+
+    async function submitUpload(e) {
+      e.preventDefault();
+      if (!isAdmin) return openAuthModal();
+
+      const errEl = document.getElementById('uploadError');
+      const btn = document.getElementById('btnSubmitUpload');
+      errEl.classList.add('hidden');
+
+      const title = document.getElementById('uploadTitle').value.trim();
+      const subject = document.getElementById('uploadSubject').value;
+      const description = document.getElementById('uploadDesc').value.trim();
+      const uploadType = document.getElementById('uploadType').value;
+
+      btn.disabled = true;
+      btn.innerHTML = '<span>Đang tải...</span>';
+
+      try {
+        let payload = {
+          title,
+          subject,
+          description,
+          type: uploadType
+        };
+
+        if (uploadType === 'html_code') {
+          const code = document.getElementById('uploadHtmlCode').value.trim();
+          if (!code) throw new Error('Mã nguồn HTML không được để trống.');
+          payload.html_content = code;
+          payload.file_size = formatBytes(new Blob([code]).size);
+        } else {
+          const file = document.getElementById('uploadFileInput').files?.[0];
+          if (!file) throw new Error('Vui lòng chọn tệp cần tải lên.');
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const filePath = `${Date.now()}_${safeName}`;
+
+          const { error: upErr } = await supabaseClient.storage
+            .from(BUCKET_NAME)
+            .upload(filePath, file, { upsert: false });
+          if (upErr) throw upErr;
+
+          const { data: pubData } = supabaseClient.storage
+            .from(BUCKET_NAME)
+            .getPublicUrl(filePath);
+
+          payload.file_path = filePath;
+          payload.file_url = pubData?.publicUrl || '';
+          payload.file_size = formatBytes(file.size);
+        }
+
+        const { error: insErr } = await supabaseClient
+          .from('documents')
+          .insert([payload]);
+        if (insErr) throw insErr;
+
+        closeUploadModal();
+        showBanner('Đã tải tài liệu lên thành công!', 'success');
+        await loadDocuments();
+      } catch (err) {
+        errEl.textContent = 'Lỗi tải lên: ' + (err.message || err);
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Tải lên</span>';
       }
     }
 
